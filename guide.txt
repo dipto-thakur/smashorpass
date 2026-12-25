@@ -1,0 +1,52 @@
+SMASH OR PASS: GUIDE
+
+ARCH
+web/ (Next.js, Vercel) -> browser calls -> worker/ (Cloudflare Worker) -> D1 + ImageKit
+No Next API routes. Worker = only backend.
+
+NEED: Node 22+, Cloudflare account, ImageKit, Vercel
+
+LOCAL
+1) cd worker && npm i
+   cp .dev.vars.example .dev.vars   (fill values)
+   npx wrangler d1 execute smashorpass --local --file=schema.sql
+   npm run dev
+2) cd web && npm i && cp .env.example .env.local && npm run dev
+Admin: localhost:3000/admin (token = ADMIN_TOKEN)
+
+DEPLOY
+1) cd worker; npx wrangler login
+2) npx wrangler d1 create smashorpass -> paste id in wrangler.jsonc
+3) npx wrangler d1 execute smashorpass --remote --file=schema.sql
+4) npx wrangler secret put HASH_SECRET  (repeat: ADMIN_TOKEN, IMAGEKIT_PRIVATE_KEY, TURNSTILE_SECRET)
+5) Create Turnstile widget (real keys; test keys in examples pass everyone)
+6) npm run deploy
+7) Vercel: import repo, root = web, set 3 env vars from .env.example
+8) wrangler.jsonc ALLOWED_ORIGIN = Vercel URL (no trailing /) -> redeploy worker
+
+MODERATION
+- Every upload = pending. Nothing public until you approve.
+- Reject if: looks under 18 | intimate | looks taken from someone else / without consent. Unsure = remove.
+- minor or non_consensual report -> hidden at once. Others: 3 reports.
+- remove = hidden, image file STILL on ImageKit (URL works).
+  delete = DB row + ImageKit file gone (also purge ImageKit CDN cache).
+- Minor / intimate content: delete immediately; check your legal reporting duty.
+
+BEFORE LAUNCH
+- Consent checkbox proves nothing. Safer: allow self-photos only.
+- Add privacy policy, terms, takedown contact email.
+- Check India IT Rules + DPDP duties.
+- Set data retention period; purge old uploader/vote hashes.
+
+LIMITS
+- One vote per browser ID: clearing storage bypasses. Add Turnstile/IP cap if abused.
+- Admin = single shared token (use 32+ random chars). No admins table.
+- Uploader = anonymous hash only; no real identity.
+
+NOT BUILT (next)
+- Branded OG image with score (now: photo + title)
+- Live activity panel, trending block on home
+- Separate restore button (approve = restore)
+- Lucide icons, pagination in admin (latest 100)
+- Automated image moderation
+- Tests, lint config
