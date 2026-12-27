@@ -1,4 +1,4 @@
 { "name": "smashorpass-api", "main": "src/index.ts", "compatibility_date": "2026-12-01",
-  "d1_databases": [{ "binding": "DB", "database_name": "smashorpass-db", "database_id": "17ca9390-d036-4d19-a2ca-a7df0f84bd9a" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "smashorpass", "database_id": "cbb2afb9-72f8-4a81-b4e0-68c7ff19223a" }],
   "ratelimits": [{ "name": "RL", "namespace_id": "1001", "simple": { "limit": 90, "period": 60 } }],
   "vars": { "ALLOWED_ORIGIN": "http://localhost:4173" } }
