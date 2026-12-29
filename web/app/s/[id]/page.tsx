@@ -1,38 +1,46 @@
-//web\app\s\[id]\page.tsx
-import { cache } from "react";
+// web/app/s/[id]/page.tsx
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { LuImages, LuPlus } from "react-icons/lu";
 import Card from "../../Card";
-import { meter, Subject } from "@/lib/api";
+import { meter } from "@/lib/api";
+import { getSubject } from "./subject";
 
 type P = { params: Promise<{ id: string }> };
 
-// cache: metadata + page share one request
-const get = cache(async (id: string): Promise<Subject> => {
-  const r = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL}/api/s/${encodeURIComponent(id)}`, { cache: "no-store" });
-  if (r.status === 404) notFound();
-  if (!r.ok) throw new Error("API unavailable");
-  return r.json();
-});
-
 export async function generateMetadata({ params }: P): Promise<Metadata> {
-  const s = await get((await params).id);
-  const title = `${meter(s)}% smash · ${s.total_votes} votes`;
+  const { id } = await params;
+  const s = await getSubject(id);
+  const title = s.total_votes ? `${meter(s)}% smash · ${s.total_votes} ${s.total_votes === 1 ? "vote" : "votes"}` : "Be the first to vote";
   const description = "Think you can beat this score?";
-  const images = [s.image_url + "?tr=w-1200,h-630"];
-  return { title, description, robots: { index: false }, openGraph: { title, description, images }, twitter: { card: "summary_large_image", title, images } };
+  const url = `/s/${encodeURIComponent(id)}`;
+
+  // images come from opengraph-image.tsx
+  return {
+    metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL!),
+    title,
+    description,
+    alternates: { canonical: url },
+    robots: { index: false },
+    openGraph: { title, description, url, type: "website" },
+    twitter: { card: "summary_large_image", title, description },
+  };
 }
 
 export default async function Page({ params }: P) {
-  const s = await get((await params).id);
+  const s = await getSubject((await params).id);
   return (
     <>
+      <h1 className="sr-only">Vote on this photo</h1>
       <Card key={s.id} initial={s} />
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <Link href="/" className="btn">More photos</Link>
-        <Link href="/add" className="btn">Upload yours</Link>
-      </div>
+      <nav aria-label="Next steps" className="mt-4 grid grid-cols-2 gap-3">
+        <Link href="/" className="btn">
+          <LuImages aria-hidden className="size-5" /> More photos
+        </Link>
+        <Link href="/add" className="btn">
+          <LuPlus aria-hidden className="size-5" /> Upload yours
+        </Link>
+      </nav>
     </>
   );
 }

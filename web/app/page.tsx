@@ -1,22 +1,77 @@
-//web\app\page.tsx
+// web/app/page.tsx
 "use client";
-import { useCallback, useEffect, useState } from "react";
+
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Card from "./Card";
-import { api, Subject } from "@/lib/api";
+import CardSkeleton from "./CardSkeleton";
+import { api, type Subject } from "@/lib/api";
+
+const REFILL_AT = 2;
 
 export default function Home() {
-  const [q, setQ] = useState<Subject[] | null>(null);
-  const [err, setErr] = useState("");
-  const load = useCallback(() => {
-    setErr(""); setQ(null);
-    api<Subject[]>("/api/feed").then(setQ).catch(e => setErr(e.message));
-  }, []);
-  useEffect(load, [load]);
-  useEffect(() => { if (q?.[1]) new Image().src = q[1].image_url + "?tr=w-800"; }, [q]);
+  const [queue, setQueue] = useState<Subject[]>([]);
+  const [pending, setPending] = useState(true);
+  const [error, setError] = useState("");
+  const seen = useRef(new Set<string>());
+  const fetching = useRef(false);
 
-  if (err) return <div role="alert" className="space-y-4 py-24 text-center"><p>{err}</p><button className="btn" onClick={load}>Try again</button></div>;
-  if (!q) return <div aria-label="Loading" className="media h-[min(60dvh,34rem)] motion-safe:animate-pulse" />;
-  if (!q.length) return <div className="space-y-4 py-24 text-center"><p className="text-muted">You’ve voted on everything here.</p><Link href="/add" className="btn smash">Add a photo</Link></div>;
-  return <Card key={q[0].id} initial={q[0]} onDone={() => (q.length > 1 ? setQ(q.slice(1)) : load())} />;
+  // Appends in the background, so the feed never flashes a loader mid-session.
+  const load = useCallback(async () => {
+    if (fetching.current) return;
+    fetching.current = true;
+    setPending(true);
+    setError("");
+    try {
+      const list = await api<Subject[]>("/api/feed");
+      setQueue((q) => {
+        const have = new Set(q.map((s) => s.id));
+        return [...q, ...list.filter((s) => !have.has(s.id) && !seen.current.has(s.id))];
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      fetching.current = false;
+      setPending(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (queue.length <= REFILL_AT) load();
+  }, [queue.length, load]);
+
+  // Preload the next two photos.
+  useEffect(() => {
+    queue.slice(1, 3).forEach((s) => { new Image().src = `${s.image_url}?tr=w-800`; });
+  }, [queue]);
+
+  function next(id: string) {
+    seen.current.add(id);
+    if (queue.length <= 1) setPending(true);
+    setQueue((q) => q.filter((s) => s.id !== id));
+  }
+
+  const current = queue[0];
+
+  if (current) {
+    return (
+      <>
+        <h1 className="sr-only">Vote</h1>
+        <Card key={current.id} initial={current} onDone={() => next(current.id)} />
+      </>
+    );
+  }
+
+  if (pending) return <CardSkeleton />;
+
+  return (
+    <div className="grid justify-items-center gap-3 py-24 text-center">
+      <h1>{error ? "Something went wrong" : "All caught up"}</h1>
+      <p role={error ? "alert" : undefined} className="text-label text-muted">
+        {error || "You’ve voted on everything here."}
+      </p>
+      {!error && <Link href="/add" className="btn smash">Add a photo</Link>}
+      <button type="button" className="btn" onClick={load}>{error ? "Try again" : "Check again"}</button>
+    </div>
+  );
 }
