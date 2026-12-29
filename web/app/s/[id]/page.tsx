@@ -4,13 +4,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Card from "../../Card";
-import { API, meter, Subject } from "@/lib/api";
+import { meter, Subject } from "@/lib/api";
 
 type P = { params: Promise<{ id: string }> };
 
 // cache: metadata + page share one request
 const get = cache(async (id: string): Promise<Subject> => {
-  const r = await fetch(`${API}/api/s/${encodeURIComponent(id)}`, { cache: "no-store" });
+  const r = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL}/api/s/${encodeURIComponent(id)}`, { cache: "no-store" });
   if (r.status === 404) notFound();
   if (!r.ok) throw new Error("API unavailable");
   return r.json();

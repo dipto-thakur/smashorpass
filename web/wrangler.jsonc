@@ -1,0 +1,12 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "smashorpass-db-check",
+    "compatibility_date": "2026-12-30",
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "smashorpass",
+        "database_id": "cbb2afb9-72f8-4a81-b4e0-68c7ff19223a"
+      }
+    ]
+  }
