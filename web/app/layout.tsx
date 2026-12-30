@@ -1,15 +1,16 @@
-// web/app/layout.tsx
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { Geist } from "next/font/google";
+import { preconnect } from "react-dom";
+import MotionProvider from "@/components/motion/MotionProvider";
 import Nav from "./Nav";
 
-const font = Geist({ subsets: ["latin"] });
+const font = Geist({ subsets: ["latin"], display: "swap" });
 const name = "Smash or Pass";
 const description = "Vote, see the score, share it.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   title: { default: name, template: `%s · ${name}` },
   description,
   applicationName: name,
@@ -27,13 +28,20 @@ export const viewport: Viewport = {
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
+  preconnect("https://ik.imagekit.io"); // faster first photo
+
   return (
     <html lang="en">
       <body className={font.className}>
-        <div className="shell !pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
-          <Nav />
-          <main>{children}</main>
-        </div>
+        <a href="#main" className="btn sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50">
+          Skip to content
+        </a>
+        <MotionProvider>
+          <div className="shell !pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+            <Nav />
+            <main id="main">{children}</main>
+          </div>
+        </MotionProvider>
       </body>
     </html>
   );
