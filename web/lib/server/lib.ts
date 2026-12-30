@@ -65,3 +65,10 @@ export async function isHuman(env: Env, token: string, ip: string) {
   });
   return ((await r.json()) as { success: boolean }).success;
 }
+export async function purgeImage(env: Env, url: string) {
+  await fetch("https://api.imagekit.io/v1/files/purge", {
+    method: "POST",
+    headers: { ...ik(env), "Content-Type": "application/json" },
+    body: JSON.stringify({ url: url + "*" }), // includes resized versions
+  }).then(r => { if (!r.ok) console.error("Purge", r.status); }).catch(console.error);
+}

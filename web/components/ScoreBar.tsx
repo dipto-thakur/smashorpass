@@ -49,16 +49,19 @@ export default function ScoreBar({ value, size = "md", delay = 0, className = ""
 
       {/* glow at the tip, strength follows the score */}
       {v > 0 && (
-        <m.span aria-hidden className="pointer-events-none absolute inset-0" initial={{ x: "0%" }} animate={{ x: `${to}%` }} transition={fill}>
-          <m.span
-            className="absolute left-0 top-1/2 aspect-square h-[220%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[5px]"
-            style={{ background: hot ? "#ff3b1f" : "#ffb01f" }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: !seen ? 0 : hot && !reduce ? [0.4, 0.9, 0.4] : v / 140 }}
-            transition={hot && !reduce ? { duration: 0.9, repeat: 3, delay } : { duration: 0.3, delay }}
-          />
-        </m.span>
-      )}
+  // clip box: stops the moving layer from widening the page
+  <span aria-hidden className="pointer-events-none absolute -inset-x-2 -inset-y-3 overflow-hidden">
+    <m.span className="absolute inset-x-2 inset-y-3" initial={{ x: "0%" }} animate={{ x: `${to}%` }} transition={fill}>
+      <m.span
+        className="absolute left-0 top-1/2 aspect-square h-[220%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[5px]"
+        style={{ background: hot ? "#ff3b1f" : "#ffb01f" }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: !seen ? 0 : hot && !reduce ? [0.4, 0.9, 0.4] : v / 140 }}
+        transition={hot && !reduce ? { duration: 0.9, repeat: 3, delay } : { duration: 0.3, delay }}
+      />
+    </m.span>
+  </span>
+)}
     </span>
   );
 }
