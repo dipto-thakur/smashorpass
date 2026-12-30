@@ -4,6 +4,7 @@ import { TapLink, Tap } from "@/components/motion/Tap";
 import Card from "./Card";
 import { api, type Subject } from "@/lib/api";
 import { flushVotes } from "@/lib/votes";
+import CardSkeleton from "./CardSkeleton";
 
 export default function Home() {
   const [q, setQ] = useState<Subject[]>([]);
@@ -38,7 +39,7 @@ export default function Home() {
   };
 
   if (q[0]) return <Card key={q[0].id} initial={q[0]} onDone={next} />;
-  if (state === "loading") return <div aria-label="Loading" className="skeleton media h-[min(60dvh,34rem)]" />;
+  if (state === "loading") return <CardSkeleton />;
   if (state === "error") return <div role="alert" className="space-y-4 py-24 text-center"><p>Couldn’t load photos.</p><Tap className="btn" onClick={more}>Try again</Tap></div>;
   return <div className="space-y-4 py-24 text-center"><p className="text-muted">You’ve voted on everything here.</p><TapLink href="/add" className="btn smash">Add a photo</TapLink></div>;
 }

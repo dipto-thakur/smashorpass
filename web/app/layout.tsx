@@ -6,7 +6,7 @@ import MotionProvider from "@/components/motion/MotionProvider";
 import Nav from "./Nav";
 
 const font = Geist({ subsets: ["latin"], display: "swap" });
-const name = "Smash or Pass";
+const name = "Pass or Smash";
 const description = "Vote, see the score, share it.";
 
 export const metadata: Metadata = {

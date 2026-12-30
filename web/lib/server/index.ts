@@ -4,6 +4,7 @@ import { upload } from "./routes/upload";
 import { subject } from "./routes/subject";
 import { mine } from "./routes/mine";
 import { admin } from "./routes/admin";
+import { history } from "./routes/history";
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -15,6 +16,7 @@ export default {
         return c.json({ error: "Slow down" }, 429);
 
       if (p === "/api/feed" && !c.post) return await feed(c);
+      if (p === "/api/history" && !c.post) return await history(c);
       if (p === "/api/rankings" && !c.post) return await rankings(c);
       if (p === "/api/subjects" && c.post) return await upload(c);
       if (p === "/api/admin") return await admin(c);

@@ -26,7 +26,7 @@ async function load(src?: string) {
   }
 }
 
-export async function ogImage({ title, subtitle, cta, photo, eyebrow = "Smash or Pass" }: Props) {
+export async function ogImage({ title, subtitle, cta, photo, eyebrow = "Pass or Smash" }: Props) {
   const image = await load(photo);
 
   const png = await new ImageResponse(

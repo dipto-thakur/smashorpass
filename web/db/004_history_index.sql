@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS i_votes_voter ON votes(voter_hash);

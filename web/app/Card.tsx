@@ -8,75 +8,85 @@ import { sendVote, setNotice, useNotice, type Vote } from "@/lib/votes";
 import SwipePhoto from "./card/SwipePhoto";
 import ShareRow from "./card/ShareRow";
 
+const HOLD = 700; // ms the score stays up
+
 export default function Card({ initial, onDone }: { initial: Subject; onDone?: () => void }) {
   const [s, setS] = useState(initial);
   const [choice, setChoice] = useState<Vote | null>(null);
   const [msg, setMsg] = useState("");
   const notice = useNotice();
-  const lock = useRef(false);
+  const votedAt = useRef(0);
+  const leaving = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const x = useMotionValue(0);
   const reduce = useReducedMotion();
 
-  const shown = s.smash_count !== undefined;
-  const voted = !onDone && shown;
-  const disabled = voted || choice !== null;
-  const pct = meter(s);
+  const counted = s.smash_count !== undefined;
+  const voted = !onDone && counted;
+  const revealed = choice !== null || voted; // feed has counts, hidden until you vote
 
   useEffect(() => {
     if (!onDone) api<Subject>(`/api/s/${initial.id}`).then(setS).catch(() => {});
+    return () => clearTimeout(timer.current);
   }, []);
 
+  async function leave(type: Vote) {
+    if (leaving.current || !onDone) return;
+    leaving.current = true;
+    clearTimeout(timer.current);
+    await animate(x, type === "smash" ? 500 : -500, { duration: reduce ? 0 : 0.16, ease: "easeIn" });
+    onDone();
+  }
+
   async function vote(type: Vote) {
-    if (lock.current || voted) return void animate(x, 0);
-    lock.current = true;
+    if (votedAt.current || voted) return void animate(x, 0);
+    votedAt.current = performance.now();
     setChoice(type);
     setMsg("");
+    animate(x, 0);
     navigator.vibrate?.(10);
     const request = sendVote(s.id, type);
 
     if (onDone) {
+      if (counted) setS({ ...s, total_votes: s.total_votes + 1, smash_count: s.smash_count! + (type === "smash" ? 1 : 0) });
+      timer.current = setTimeout(() => leave(type), HOLD);
       request.then(
-        r => setNotice(`Last photo: ${meter(r)}% smash`),
+        r => { setNotice(""); if (!leaving.current) setS(r); },
         () => setNotice("Last vote didn’t save"),
       );
-      await animate(x, type === "smash" ? 500 : -500, { duration: reduce ? 0 : 0.18, ease: "easeOut" });
-      return onDone();
+      return;
     }
 
-    animate(x, 0);
-    const before = s;
-    setS({ ...s, total_votes: s.total_votes + 1 });
     try {
       setS(await request);
     } catch (e) {
-      setS(before);
       setChoice(null);
       setMsg((e as Error).message);
-      lock.current = false;
+      votedAt.current = 0;
     }
   }
 
+  // 250 ms guard: the click that ends a swipe must not skip
+  const skip = () => { if (choice && performance.now() - votedAt.current > 250) leave(choice); };
+
   return (
     <>
-      <SwipePhoto src={s.image_url} x={x} disabled={disabled} choice={choice} onVote={vote} />
+      <SwipePhoto
+        src={s.image_url}
+        x={x}
+        choice={choice}
+        disabled={revealed}
+        score={revealed && counted ? meter(s) : null}
+        total={s.total_votes}
+        onVote={vote}
+        onSkip={skip}
+      />
 
-      <div className="my-3 min-h-14">
-        <p className="flex items-end justify-between text-label text-muted">
-          {shown
-            ? <span><b className="text-display tabular-nums text-ink">{pct}%</b> smash</span>
-            : <span>{choice ? "Counting…" : "Vote to see the score"}</span>}
-          <span className="tabular-nums">{s.total_votes} {s.total_votes === 1 ? "vote" : "votes"}</span>
-        </p>
-        <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
-          <div className="h-full origin-left bg-accent-ink transition-transform duration-500" style={{ transform: `scaleX(${shown ? pct / 100 : 0})` }} />
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <Tap className="btn" disabled={disabled} onClick={() => vote("pass")}>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <Tap className="btn" disabled={revealed} onClick={() => vote("pass")}>
           <LuX aria-hidden className="size-5 text-pass" /> Pass
         </Tap>
-        <Tap className="btn smash" disabled={disabled} onClick={() => vote("smash")}>
+        <Tap className="btn smash" disabled={revealed} onClick={() => vote("smash")}>
           <LuFlame aria-hidden className="size-5" /> Smash
         </Tap>
       </div>
