@@ -1,3 +1,4 @@
+//web\lib\server\routes\subject.ts
 import { hash, PUB, type Ctx } from "../lib";
 import { Report, URGENT, Vote } from "../schemas";
 
@@ -12,16 +13,20 @@ export async function subject(c: Ctx, id: string, sub?: string) {
     const { smash_count, pass_count, voted, ...base } = row;
     return voted ? { ...base, smash_count, pass_count } : base;
   };
-  const current = await get();
-  if (!current) return c.json({ error: "Unavailable" }, 404);
 
   if (sub === "/vote") {
     const { type } = Vote.parse(await c.req.json());
-    const r = await c.db.prepare(
-      "INSERT OR IGNORE INTO votes(subject_id,voter_hash,vote_type) SELECT id,?,? FROM subjects WHERE id=? AND status='published'"
-    ).bind(me, type, id).run();
-    return c.json({ ...(await get()), duplicate: r.meta.changes === 0 });
+    const [ins, sel] = await c.db.batch([
+      c.db.prepare("INSERT OR IGNORE INTO votes(subject_id,voter_hash,vote_type) SELECT id,?,? FROM subjects WHERE id=? AND status='published'").bind(me, type, id),
+      c.db.prepare(`SELECT ${PUB} FROM subjects WHERE id=? AND status='published'`).bind(id),
+    ]);
+    const row = sel.results[0];
+    if (!row) return c.json({ error: "Unavailable" }, 404);
+    return c.json({ ...row, duplicate: ins.meta.changes === 0 });
   }
+
+  const current = await get();
+  if (!current) return c.json({ error: "Unavailable" }, 404);
   if (sub === "/report") {
     const d = Report.parse(await c.req.json());
     const r = await c.db.prepare("INSERT OR IGNORE INTO reports(subject_id,reason,description,reporter_hash) VALUES(?,?,?,?)")

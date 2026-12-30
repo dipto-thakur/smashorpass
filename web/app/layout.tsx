@@ -4,6 +4,7 @@ import { Geist } from "next/font/google";
 import { preconnect } from "react-dom";
 import MotionProvider from "@/components/motion/MotionProvider";
 import Nav from "./Nav";
+import { Analytics } from "@vercel/analytics/next"
 
 const font = Geist({ subsets: ["latin"], display: "swap" });
 const name = "Pass or Smash";
@@ -42,6 +43,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
             <main id="main">{children}</main>
           </div>
         </MotionProvider>
+        <Analytics/>
       </body>
     </html>
   );

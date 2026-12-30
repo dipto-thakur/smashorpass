@@ -1,3 +1,4 @@
+//web\lib\server\routes\mine.ts
 import { deleteImage, hash, PUB, type Ctx } from "../lib";
 
 export async function mine(c: Ctx, id: string) {

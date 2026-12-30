@@ -1,3 +1,4 @@
+//web\lib\server\routes\admin.ts
 import { deleteImage, hash, type Ctx } from "../lib";
 import { Act } from "../schemas";
 
