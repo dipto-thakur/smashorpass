@@ -1,10 +1,21 @@
 "use client";
+//web\app\page.tsx
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TapLink, Tap } from "@/components/motion/Tap";
 import Card from "./Card";
 import { api, type Subject } from "@/lib/api";
+import { cardImage } from "@/lib/image";
 import { flushVotes } from "@/lib/votes";
 import CardSkeleton from "./CardSkeleton";
+
+// Same URL the card will request, so the preload is actually reused.
+function preload(url: string) {
+  const a = cardImage(url) as { src?: string; srcSet?: string; sizes?: string };
+  const img = new Image();
+  if (a.sizes) img.sizes = a.sizes;
+  if (a.srcSet) img.srcset = a.srcSet;
+  if (a.src) img.src = a.src;
+}
 
 export default function Home() {
   const [q, setQ] = useState<Subject[]>([]);
@@ -31,7 +42,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => { more(); }, [more]);
-  useEffect(() => { q.slice(1, 3).forEach(s => { new Image().src = `${s.image_url}?tr=w-800`; }); }, [q]);
+  useEffect(() => { q.slice(1, 3).forEach(s => preload(s.image_url)); }, [q]);
 
   const next = () => {
     setQ(cur => cur.slice(1));

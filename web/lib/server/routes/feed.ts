@@ -3,7 +3,7 @@ import { PUB, type Ctx } from "../lib";
 
 const DAY = 86400;
 const PRIOR = 20;     // Bayesian confidence
-const MIN_VOTES = 10; // "top" eligibility
+const MIN_VOTES = 10; // "top" + "rated" eligibility
 
 export async function feed(c: Ctx) {
   const { results } = await c.db.prepare(
@@ -16,12 +16,26 @@ export async function feed(c: Ctx) {
 const shared = (data: unknown) =>
   Response.json(data, { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=60" } });
 
+// SmashScale only: never reads votes
+function rated(c: Ctx, week: boolean) {
+  const source = week
+    ? "SELECT subject_id id,COUNT(*) n,SUM(rating) t FROM smashscale_ratings WHERE created_at>=?1 GROUP BY subject_id"
+    : "SELECT id,rating_count n,rating_sum t FROM subjects WHERE rating_count>0";
+  const query = c.db.prepare(
+    `WITH r AS(${source}),g AS(SELECT COALESCE(SUM(t)*1.0/SUM(n),5.5) m FROM r) SELECT s.id,s.image_url,s.total_votes,r.n rating_count,ROUND(r.t*1.0/r.n,1) rating_avg FROM r JOIN subjects s ON s.id=r.id,g WHERE s.status='published' AND r.n>=${MIN_VOTES} ORDER BY (r.t+${PRIOR}*g.m)/(r.n+${PRIOR}.0) DESC LIMIT 20`
+  );
+  return week ? query.bind(Math.floor(Date.now() / 1000) - 7 * DAY) : query;
+}
+
 export async function rankings(c: Ctx) {
   const params = c.url.searchParams;
   const type = params.get("type") ?? "top";
+  const week = params.get("range") === "week";
+  if (type === "rated") return shared((await rated(c, week).all()).results);
+
   const top = type === "top";
   const min = top ? MIN_VOTES : 1;
-  const age = type === "trending" ? DAY : params.get("range") === "week" ? 7 * DAY : 0;
+  const age = type === "trending" ? DAY : week ? 7 * DAY : 0;
   const order = (smash: string, n: string) => (top ? `(${smash}+${PRIOR}*g.p)/(${n}+${PRIOR}.0)` : n);
 
   const query = age

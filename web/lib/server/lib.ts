@@ -1,5 +1,5 @@
 import { db } from "./db";
-
+//web\lib\server\lib.ts
 export async function hash(value: string, key: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key + "|" + value));
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");

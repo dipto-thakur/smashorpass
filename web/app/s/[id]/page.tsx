@@ -2,13 +2,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LuImages, LuPlus } from "react-icons/lu";
-import Card from "../../Card";
 import { meter } from "@/lib/api";
 import { getSubject } from "./subject";
+import Modes from "./Modes";
 
-type P = { params: Promise<{ id: string }> };
+type P = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ mode?: string }>;
+};
 
-export async function generateMetadata({ params }: P): Promise<Metadata> {
+export async function generateMetadata({ params }: Pick<P, "params">): Promise<Metadata> {
   const { id } = await params;
   const s = await getSubject(id);
   const title = s.total_votes ? `${meter(s)}% smash · ${s.total_votes} ${s.total_votes === 1 ? "vote" : "votes"}` : "Be the first to vote";
@@ -27,12 +30,16 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   };
 }
 
-export default async function Page({ params }: P) {
+export default async function Page({ params, searchParams }: P) {
+  const { mode } = await searchParams;
   const s = await getSubject((await params).id);
+  // never send counts to the browser before a vote
+  const { id, image_url, total_votes } = s;
+
   return (
     <>
       <h1 className="sr-only">Vote on this photo</h1>
-      <Card key={s.id} initial={s} />
+      <Modes key={id} rateFirst={mode === "rate"} initial={{ id, image_url, total_votes }} />
       <nav aria-label="Next steps" className="mt-4 grid grid-cols-2 gap-3">
         <Link href="/" className="btn">
           <LuImages aria-hidden className="size-5" /> More photos

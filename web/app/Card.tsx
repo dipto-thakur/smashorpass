@@ -1,4 +1,5 @@
 "use client";
+//web\app\Card.tsx
 import { useEffect, useRef, useState } from "react";
 import { animate, useMotionValue, useReducedMotion } from "framer-motion";
 import { LuFlame, LuX } from "react-icons/lu";

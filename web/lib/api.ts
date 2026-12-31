@@ -1,4 +1,7 @@
-export type Subject = { id: string; image_url: string; total_votes: number; smash_count?: number; pass_count?: number };
+//web\lib\api.ts
+export type Subject = { id: string; image_url: string; total_votes: number; smash_count?: number; pass_count?: number; rating_count?: number; rating_avg?: number };
+// average + distribution (index 0 = rating 1) arrive only after you rate
+export type Scale = { count: number; mine: number | null; average?: number; distribution?: number[]; duplicate?: boolean };
 
 export const API = "";
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {

@@ -1,7 +1,9 @@
+//web\lib\server\index.ts
 import { context, type Env } from "./lib";
 import { feed, rankings } from "./routes/feed";
 import { upload } from "./routes/upload";
 import { subject } from "./routes/subject";
+import { scale } from "./routes/scale";
 import { mine } from "./routes/mine";
 import { admin } from "./routes/admin";
 import { history } from "./routes/history";
@@ -21,6 +23,8 @@ export default {
       if (p === "/api/subjects" && c.post) return await upload(c);
       if (p === "/api/admin") return await admin(c);
 
+      const r = p.match(/^\/api\/s\/(\w+)\/rate$/);
+      if (r) return await scale(c, r[1]);
       const s = p.match(/^\/api\/s\/(\w+)(\/vote|\/report)?$/);
       if (s) return await subject(c, s[1], s[2]);
       const own = p.match(/^\/api\/mine\/(\w+)$/);

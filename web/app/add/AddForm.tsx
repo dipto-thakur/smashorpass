@@ -87,7 +87,6 @@ export default function AddForm() {
         <header className="flex items-start justify-between gap-3">
           <div>
             <h1>Add a photo</h1>
-            <p className="text-label text-muted">Goes live right away. Reported photos get hidden.</p>
           </div>
           <Tap onClick={share} aria-label="Share this page" className="icon-btn"><LuShare aria-hidden className="size-5" /></Tap>
         </header>
@@ -102,6 +101,13 @@ export default function AddForm() {
 
         <ConsentSwitch checked={ok} disabled={busy || !photo} onChange={v => setAgreed(v ? photo : null)} />
 
+
+
+        <Tap type="submit" className="btn smash w-full" disabled={!photo || !ok || !bot.token || busy || reading || camera.active}>
+          {busy && <LuLoaderCircle aria-hidden className="size-5 animate-spin" />}
+          {label}
+        </Tap>
+
         <div className="relative min-h-[65px]">
           {!bot.token && SITE_KEY && <div aria-hidden className="skeleton absolute inset-0" />}
           <div ref={bot.box} className="relative" />
@@ -109,11 +115,6 @@ export default function AddForm() {
 
         {!SITE_KEY && <p role="alert" className="text-label text-danger">Turnstile site key is missing.</p>}
         {error && <p role="alert" className="text-label text-danger">{error}</p>}
-
-        <Tap type="submit" className="btn smash w-full" disabled={!photo || !ok || !bot.token || busy || reading || camera.active}>
-          {busy && <LuLoaderCircle aria-hidden className="size-5 animate-spin" />}
-          {label}
-        </Tap>
       </form>
     </>
   );

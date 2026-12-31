@@ -1,3 +1,4 @@
+//web\app\rankings\Rankings.tsx
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { LuTrophy } from "react-icons/lu";
@@ -7,8 +8,14 @@ import RankRow from "./RankRow";
 import Skeleton from "./Skeleton";
 import { useRankings } from "./useRankings";
 
-const TYPES = [["top", "Top"], ["voted", "Most voted"], ["trending", "Trending"]] as const;
+const TYPES = [["top", "Top"], ["voted", "Voted"], ["trending", "Trending"], ["rated", "Rated"]] as const;
 const RANGES = [["all", "All-time"], ["week", "Weekly"]] as const;
+const HINT: Record<string, string> = {
+  top: "Highest smash score, 10+ votes",
+  voted: "Most votes",
+  trending: "Busiest in the last 24 hours",
+  rated: "Best Rate Scale average, 10+ ratings",
+};
 
 export default function Rankings() {
   const [type, setType] = useState("top");
@@ -38,6 +45,7 @@ export default function Rankings() {
       <h1>Rankings</h1>
       <Segmented label="Ranking type" items={TYPES} value={type} onChange={setType} />
       {type !== "trending" && <Segmented label="Time range" items={RANGES} value={range} onChange={setRange} />}
+      <p className="text-center text-caption text-muted">{HINT[type]}</p>
 
       {error && (
         <div role="alert" className="card flex items-center justify-between gap-3 p-3">
@@ -51,7 +59,7 @@ export default function Rankings() {
       {list?.length === 0 && (
         <div className="grid justify-items-center gap-2 py-16 text-center">
           <LuTrophy aria-hidden className="size-8 text-muted" />
-          <p className="text-title">Not enough votes yet</p>
+          <p className="text-title">{type === "rated" ? "Not enough ratings yet" : "Not enough votes yet"}</p>
           <TapLink href="/" className="btn">Start voting</TapLink>
         </div>
       )}
