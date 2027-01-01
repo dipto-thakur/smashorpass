@@ -1,7 +1,5 @@
 // web/app/s/[id]/page.tsx
 import type { Metadata } from "next";
-import Link from "next/link";
-import { LuImages, LuPlus } from "react-icons/lu";
 import { meter } from "@/lib/api";
 import { getSubject } from "./subject";
 import Modes from "./Modes";
@@ -40,14 +38,6 @@ export default async function Page({ params, searchParams }: P) {
     <>
       <h1 className="sr-only">Vote on this photo</h1>
       <Modes key={id} rateFirst={mode === "rate"} initial={{ id, image_url, total_votes }} />
-      <nav aria-label="Next steps" className="mt-4 grid grid-cols-2 gap-3">
-        <Link href="/" className="btn">
-          <LuImages aria-hidden className="size-5" /> More photos
-        </Link>
-        <Link href="/add" className="btn">
-          <LuPlus aria-hidden className="size-5" /> Upload yours
-        </Link>
-      </nav>
     </>
   );
 }

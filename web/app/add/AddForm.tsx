@@ -1,8 +1,9 @@
 "use client";
+//web\app\add\AddForm.tsx
 import { useEffect, useState, type FormEvent } from "react";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
-import { LuLoaderCircle, LuShare } from "react-icons/lu";
+import { LuLoaderCircle } from "react-icons/lu";
 import { Tap } from "@/components/motion/Tap";
 import { api } from "@/lib/api";
 import { compress } from "@/lib/image";
@@ -77,44 +78,31 @@ export default function AddForm() {
     }
   }
 
-  const label = busy ? "Uploading…" : !photo ? "Add a photo" : !ok ? "Confirm consent" : !bot.token ? "Checking you’re human…" : "Submit photo";
+  const label = busy ? "Uploading…" : !ok ? "Confirm consent" : !bot.token ? "Checking you’re human…" : "Post photo";
 
   return (
     <>
       <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onReady={bot.onReady} onError={() => setError("Bot check failed. Reload the page.")} />
 
-      <form onSubmit={send} className="space-y-4">
-        <header className="flex items-start justify-between gap-3">
-          <div>
-            <h1>Add a photo</h1>
+      <form onSubmit={send}>
+        <h1 className="sr-only">Add a photo</h1>
+        <Viewfinder
+          camera={camera} src={src} reading={reading} busy={busy}
+          error={SITE_KEY ? error : "Turnstile site key is missing."}
+          onPick={pick} onSnap={snap} onShare={share}
+        >
+          <div className="text-ink">
+            <ConsentSwitch checked={ok} disabled={busy || !photo} onChange={v => setAgreed(v ? photo : null)} />
           </div>
-          <Tap onClick={share} aria-label="Share this page" className="icon-btn"><LuShare aria-hidden className="size-5" /></Tap>
-        </header>
 
-        <div aria-hidden className="flex gap-1.5">
-          {[!!photo, ok, !!bot.token].map((done, i) => (
-            <span key={i} className={`h-1 flex-1 rounded-full transition-colors duration-300 ${done ? "bg-accent-ink" : "bg-line"}`} />
-          ))}
-        </div>
+          {/* only takes space while a check is pending */}
+          <div ref={bot.box} className={bot.token ? "h-0 overflow-hidden" : "min-h-[65px]"} />
 
-        <Viewfinder camera={camera} src={src} reading={reading} busy={busy} onPick={pick} onSnap={snap} />
-
-        <ConsentSwitch checked={ok} disabled={busy || !photo} onChange={v => setAgreed(v ? photo : null)} />
-
-
-
-        <Tap type="submit" className="btn smash w-full" disabled={!photo || !ok || !bot.token || busy || reading || camera.active}>
-          {busy && <LuLoaderCircle aria-hidden className="size-5 animate-spin" />}
-          {label}
-        </Tap>
-
-        <div className="relative min-h-[65px]">
-          {!bot.token && SITE_KEY && <div aria-hidden className="skeleton absolute inset-0" />}
-          <div ref={bot.box} className="relative" />
-        </div>
-
-        {!SITE_KEY && <p role="alert" className="text-label text-danger">Turnstile site key is missing.</p>}
-        {error && <p role="alert" className="text-label text-danger">{error}</p>}
+          <Tap type="submit" className="btn smash w-full" disabled={!photo || !ok || !bot.token || busy || reading || camera.active}>
+            {busy && <LuLoaderCircle aria-hidden className="size-5 animate-spin" />}
+            {label}
+          </Tap>
+        </Viewfinder>
       </form>
     </>
   );

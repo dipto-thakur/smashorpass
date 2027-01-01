@@ -1,5 +1,5 @@
 //web\lib\api.ts
-export type Subject = { id: string; image_url: string; total_votes: number; smash_count?: number; pass_count?: number; rating_count?: number; rating_avg?: number };
+export type Subject = { id: string; image_url: string; total_votes: number; smash_count?: number; pass_count?: number; rating_count?: number; rating_avg?: number; mode?: "vote" | "rate" };
 // average + distribution (index 0 = rating 1) arrive only after you rate
 export type Scale = { count: number; mine: number | null; average?: number; distribution?: number[]; duplicate?: boolean };
 

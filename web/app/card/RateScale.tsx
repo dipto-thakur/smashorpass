@@ -1,113 +1,132 @@
 "use client";
-//web\app\card\RateScale.tsx — 1–10 mode. No swipe, so the slider never fights a drag.
-import { useEffect, useState } from "react";
+//web\app\card\RateScale.tsx — release to send. Same footprint as the vote card.
+import { useEffect, useRef, useState } from "react";
+import { m, useMotionValue } from "framer-motion";
 import { LuStar } from "react-icons/lu";
 import { Tap } from "@/components/motion/Tap";
 import { api, type Scale } from "@/lib/api";
-import { sendRating } from "@/lib/votes";
+import { sendRating, setNotice, useNotice } from "@/lib/votes";
+import Reel from "./Reel";
 import Photo from "./Photo";
-import Gloss from "./Gloss";
 import ShareRow from "./ShareRow";
+import ScaleSlider from "./ScaleSlider";
 
-const thumbStyle =
-  "[&::-webkit-slider-thumb]:size-8 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-line [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md [&::-moz-range-thumb]:size-8 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white";
+const GRACE = 600; // touch again within this to change your mind
+const HOLD = 1800; // results stay up before the next card
 
 export default function RateScale({ id, src, onDone }: { id: string; src: string; onDone?: () => void }) {
-  const [data, setData] = useState<Scale | null>(null);
-  const [value, setValue] = useState<number | null>(null); // no preset: avoids anchoring
-  const [busy, setBusy] = useState(false);
+  // the feed only sends unrated posts, so it needs no lookup
+  const [data, setData] = useState<Scale | null>(onDone ? { count: 0, mine: null } : null);
+  const [value, setValue] = useState<number | null>(null);
+  const [sent, setSent] = useState(false);
   const [msg, setMsg] = useState("");
+  const notice = useNotice();
+
+  const pos = useMotionValue(0);
+  const pending = useRef<number | null>(null);
+  const grace = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hold = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const alive = useRef(true);
+  const left = useRef(false);
+
+  const rated = data?.mine != null;
+  const locked = sent || rated || !data;
 
   useEffect(() => {
-    let live = true;
+    if (onDone) return;
     api<Scale>(`/api/s/${id}/rate`)
-      .then((d) => live && setData(d))
-      .catch((e: Error) => live && setMsg(e.message));
-    return () => { live = false; };
+      .then((d) => {
+        setData(d);
+        if (d.mine) { setValue(d.mine); pos.set(d.mine - 1); }
+      })
+      .catch((e: Error) => setMsg(e.message));
   }, [id]);
 
-  function pick(v: number) {
-    if (v !== value) navigator.vibrate?.(5);
-    setValue(v);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      clearTimeout(grace.current);
+      clearTimeout(hold.current);
+      // left during the grace window: still send it
+      if (pending.current) sendRating(id, pending.current).catch(() => setNotice("Last rating didn’t save"));
+    };
+  }, []);
+
+  function advance() {
+    if (left.current || !onDone) return;
+    left.current = true;
+    onDone();
   }
 
-  async function submit() {
-    if (!value || busy) return;
-    setBusy(true);
-    setMsg("");
+  async function submit(v: number) {
+    pending.current = null;
+    setSent(true);
+    setNotice("");
     try {
-      setData(await sendRating(id, value));
+      const result = await sendRating(id, v);
+      if (!alive.current) return;
+      setData(result);
+      if (result.mine) { setValue(result.mine); pos.set(result.mine - 1); }
+      if (onDone) hold.current = setTimeout(advance, HOLD);
     } catch (e) {
+      if (!alive.current) return setNotice("Last rating didn’t save");
+      setSent(false);
+      setValue(null);
       setMsg((e as Error).message);
-    } finally {
-      setBusy(false);
     }
   }
 
-  const rated = data?.mine != null;
-  const shown = data?.mine ?? value;
+  function cancel() {
+    clearTimeout(grace.current);
+    pending.current = null;
+  }
+
+  function release(v: number) {
+    cancel();
+    pending.current = v;
+    grace.current = setTimeout(() => submit(v), GRACE);
+  }
+
   const peak = Math.max(1, ...(data?.distribution ?? []));
-  const fill = value ? ((value - 1) / 9) * 100 : 0;
+
+  const note = msg || (onDone ? notice : "");
+  const chip = "flex min-h-11 items-center gap-1.5 rounded-full bg-black/55 px-4 text-label font-semibold";
 
   return (
-    <>
-      <div className="media relative h-[clamp(16rem,calc(100dvh-25rem),34rem)] w-full">
-        <Photo key={src} src={src} />
-        <Gloss />
-        <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-label font-semibold text-white">
-          <LuStar aria-hidden className="size-4" /> Rate Scale
-        </span>
-        <output className="absolute bottom-3 right-3 rounded-2xl bg-black/70 px-4 py-2 text-white">
-          <b className="text-display tabular-nums">{shown ?? "–"}</b>
-          <span className="text-label opacity-70"> / 10</span>
-        </output>
-      </div>
-
-      <div className="card mt-3 min-h-36 p-3">
+    <Reel
+      media={
+        <div onClick={() => rated && advance()} className="absolute inset-0 select-none [-webkit-touch-callout:none]">
+          <Photo key={src} src={src} />
+        </div>
+      }
+      top={onDone && (
+        <>
+          <span className={chip}><LuStar aria-hidden className="size-4" /> Rate Scale</span>
+          {value === null && <Tap className={chip} onClick={advance}>Skip</Tap>}
+        </>
+      )}
+      rail={<ShareRow id={id} onMessage={setMsg} />}
+    >
+      <div role="status">
+        {note && <p className="mb-2 text-center text-label">{note}</p>}
         {rated ? (
-          <>
-            <p className="flex items-end justify-between text-label text-muted">
-              <span><b className="text-title text-ink tabular-nums">{data.average}</b> average</span>
-              <span className="tabular-nums">{data.count} {data.count === 1 ? "rating" : "ratings"}</span>
+          <m.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="rounded-2xl bg-black/60 px-4 py-3">
+            <p className="flex items-end justify-between">
+              <span><b className="text-display tabular-nums">{data.average?.toFixed(1)}</b> <span className="text-label opacity-80">average</span></span>
+              <span className="text-label tabular-nums opacity-80">You {data.mine} · {data.count} {data.count === 1 ? "rating" : "ratings"}</span>
             </p>
-            <ol aria-label="Rating distribution" className="mt-2 flex h-16 items-end gap-1">
+            <div aria-hidden className="mt-2 flex h-10 items-end gap-1">
               {data.distribution?.map((n, i) => (
-                <li key={i} aria-label={`${i + 1}: ${n}`} className="flex h-full flex-1 flex-col justify-end text-center">
-                  <span className={`rounded-t ${data.mine === i + 1 ? "bg-accent-ink" : "bg-line"}`} style={{ height: `${Math.max(4, (n / peak) * 75)}%` }} />
-                  <span className="text-caption tabular-nums text-muted">{i + 1}</span>
-                </li>
+                <m.span key={i} initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ delay: i * 0.025 }} className={`flex-1 origin-bottom rounded-t ${data.mine === i + 1 ? "bg-smash" : "bg-white/35"}`} style={{ height: `${Math.max(6, (n / peak) * 100)}%` }} />
               ))}
-            </ol>
-          </>
-        ) : (
-          <>
-            <input
-              type="range"
-              min={1}
-              max={10}
-              step={1}
-              value={value ?? 5}
-              disabled={!data || busy}
-              aria-label="Rate Scale, 1 to 10"
-              aria-valuetext={value ? `${value} of 10` : "Not chosen"}
-              onChange={(e) => pick(Number(e.target.value))}
-              onPointerUp={(e) => pick(Number(e.currentTarget.value))}
-              className={`h-3 w-full touch-none appearance-none rounded-full disabled:opacity-50 ${thumbStyle}`}
-              style={{ background: `linear-gradient(to right, var(--accent-ink) ${fill}%, var(--surface-2) ${fill}%)` }}
-            />
-            <div aria-hidden className="mt-2 flex justify-between px-2 text-caption text-muted">
-              <span>1 · low</span><span>10 · high</span>
             </div>
-            <Tap className="btn smash mt-3 w-full" disabled={!value || !data || busy} onClick={submit}>
-              {busy ? "Saving…" : value ? `Submit ${value}` : "Slide to rate"}
-            </Tap>
-          </>
+          </m.div>
+        ) : (
+          <p className="text-center text-label font-semibold">{!data ? "Loading…" : sent ? "Saving…" : value ? "Release to send" : "Slide to rate"}</p>
         )}
       </div>
-
-      {rated && onDone && <Tap className="btn mt-3 w-full" onClick={onDone}>Next photo</Tap>}
-      <p role="status" className="min-h-7 pt-2 text-center text-label text-muted">{msg}</p>
-      <ShareRow id={id} onMessage={setMsg} />
-    </>
+      <ScaleSlider value={value} pos={pos} disabled={locked} onChange={setValue} onGrab={cancel} onRelease={release} onCancel={() => { cancel(); setValue(null); }} />
+    </Reel>
   );
 }

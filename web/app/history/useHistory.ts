@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+//web\app\history\useHistory.ts
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { api, type Subject } from "@/lib/api";
 import { flushVotes, type Vote } from "@/lib/votes";
 
-export type Item = Subject & { vote: Vote; cursor: number };
+export type Item = Subject & { cursor: number; vote?: Vote; rating?: number };
 type Page = { items: Item[]; next: number | null };
+type Kind = "vote" | "rate";
 
-let cache: Page | null = null; // instant on revisit
+const cache: Record<Kind, Page | null> = { vote: null, rate: null }; // instant on revisit
 
 // refresh the top without losing pages already loaded
 function merge(old: Page | null, fresh: Page): Page {
@@ -15,30 +18,32 @@ function merge(old: Page | null, fresh: Page): Page {
 }
 
 export function useHistory() {
-  const [data, setData] = useState(cache);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const loading = useRef(false);
+  const kind: Kind = useSearchParams().get("tab") === "rate" ? "rate" : "vote";
+  const [, render] = useReducer((n: number) => n + 1, 0);
+  const [failed, setFailed] = useState({ kind: "", text: "" });
+  const loading = useRef(new Set<Kind>());
 
   const load = useCallback(async (before?: number) => {
-    if (loading.current) return;
-    loading.current = true;
-    setBusy(true);
-    setError("");
+    if (loading.current.has(kind)) return;
+    loading.current.add(kind);
+    setFailed({ kind: "", text: "" });
+    render();
     try {
       await flushVotes();
-      const page = await api<Page>(`/api/history${before ? `?before=${before}` : ""}`);
-      cache = before && cache ? { items: [...cache.items, ...page.items], next: page.next } : merge(cache, page);
-      setData(cache);
+      const query = new URLSearchParams({ kind });
+      if (before) query.set("before", String(before));
+      const page = await api<Page>(`/api/history?${query}`);
+      const old = cache[kind];
+      cache[kind] = before && old ? { items: [...old.items, ...page.items], next: page.next } : merge(old, page);
     } catch {
-      setError("Couldn’t load history.");
+      setFailed({ kind, text: "Couldn’t load history." });
     } finally {
-      loading.current = false;
-      setBusy(false);
+      loading.current.delete(kind);
+      render();
     }
-  }, []);
+  }, [kind]);
 
   useEffect(() => { load(); }, [load]);
 
-  return { data, error, busy, load };
+  return { data: cache[kind], error: failed.kind === kind ? failed.text : "", busy: loading.current.has(kind), load };
 }

@@ -5,11 +5,45 @@ const DAY = 86400;
 const PRIOR = 20;     // Bayesian confidence
 const MIN_VOTES = 10; // "top" + "rated" eligibility
 
+const COOLDOWN = DAY; // voted post can return for rating after this (0 to test)
+const EVERY = 4;      // 1 rate card per 4
+
+type Row = { id: string; image_url: string; total_votes: number };
+
+// SmashScore + SmashScale mix. A post appears once per batch.
 export async function feed(c: Ctx) {
-  const { results } = await c.db.prepare(
-    `SELECT ${PUB} FROM subjects s WHERE status='published' AND NOT EXISTS(SELECT 1 FROM votes v WHERE v.subject_id=s.id AND v.voter_hash=?1) ORDER BY created_at DESC LIMIT 10`
-  ).bind(await c.voter()).all();
-  return c.json(results);
+  const me = await c.voter();
+  const since = Math.floor(Date.now() / 1000) - COOLDOWN;
+
+  const [a, b] = await c.db.batch([
+    c.db.prepare(
+      `SELECT ${PUB} FROM subjects s WHERE status='published' AND NOT EXISTS(SELECT 1 FROM votes v WHERE v.subject_id=s.id AND v.voter_hash=?1) AND NOT EXISTS(SELECT 1 FROM smashscale_ratings r WHERE r.subject_id=s.id AND r.voter_hash=?1 AND r.created_at>?2) ORDER BY created_at DESC LIMIT 10`
+    ).bind(me, since),
+    c.db.prepare(
+      `SELECT id,image_url,total_votes,voted_at FROM (SELECT s.id,s.image_url,s.total_votes,(SELECT created_at FROM votes v WHERE v.subject_id=s.id AND v.voter_hash=?1) voted_at FROM subjects s WHERE status='published' AND NOT EXISTS(SELECT 1 FROM smashscale_ratings r WHERE r.subject_id=s.id AND r.voter_hash=?1)) WHERE voted_at IS NULL OR voted_at<=?2 ORDER BY voted_at IS NULL,RANDOM() LIMIT 15`
+    ).bind(me, since),
+  ]);
+
+  let votes = a.results as Row[];
+  const pool = b.results as (Row & { voted_at: number | null })[];
+
+  // previously voted posts first; borrow unvoted ones only if plenty remain
+  const fresh = new Set(votes.map((v) => v.id));
+  const want = votes.length ? Math.ceil(votes.length / EVERY) : 10;
+  const old = pool.filter((r) => !fresh.has(r.id));
+  const spare = votes.length === 0 || votes.length >= EVERY ? pool.filter((r) => fresh.has(r.id)) : [];
+  const rates = [...old, ...spare].slice(0, want).map(({ id, image_url, total_votes }) => ({ id, image_url, total_votes }));
+  const picked = new Set(rates.map((r) => r.id));
+  votes = votes.filter((v) => !picked.has(v.id));
+
+  const items: (Row & { mode: "vote" | "rate" })[] = [];
+  let v = 0, r = 0;
+  while (v < votes.length || r < rates.length) {
+    const rateTurn = items.length % EVERY === EVERY - 1;
+    if (r < rates.length && (rateTurn || v >= votes.length)) items.push({ ...rates[r++], mode: "rate" });
+    else items.push({ ...votes[v++], mode: "vote" });
+  }
+  return c.json(items);
 }
 
 // same for every visitor → cache at Vercel's edge
@@ -24,7 +58,7 @@ function rated(c: Ctx, week: boolean) {
   const query = c.db.prepare(
     `WITH r AS(${source}),g AS(SELECT COALESCE(SUM(t)*1.0/SUM(n),5.5) m FROM r) SELECT s.id,s.image_url,s.total_votes,r.n rating_count,ROUND(r.t*1.0/r.n,1) rating_avg FROM r JOIN subjects s ON s.id=r.id,g WHERE s.status='published' AND r.n>=${MIN_VOTES} ORDER BY (r.t+${PRIOR}*g.m)/(r.n+${PRIOR}.0) DESC LIMIT 20`
   );
-  return week ? query.bind(Math.floor(Date.now() / 1000) - 7 * DAY) : query;
+  return week ? query.bind(Math.floor(Date.now() / 1000) - 7 * DAY) : query.bind();
 }
 
 export async function rankings(c: Ctx) {

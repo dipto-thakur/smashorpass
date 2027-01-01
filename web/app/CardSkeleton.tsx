@@ -1,21 +1,18 @@
 // web/app/CardSkeleton.tsx
+import Reel from "./card/Reel";
+
+const bone = "animate-pulse bg-white/15 motion-reduce:animate-none";
+
 export default function CardSkeleton() {
   return (
-    <div role="status" aria-label="Loading photo">
-      <div className="skeleton h-[clamp(18rem,calc(100dvh-19rem),36rem)] !rounded-3xl" />
-
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <div className="skeleton h-12 !rounded-full" />
-        <div className="skeleton h-12 !rounded-full" />
-      </div>
-
-      <div className="h-7" />
-
-      <div className="flex justify-between">
-        {["w-20", "w-28", "w-20"].map((w, i) => (
-          <div key={i} className={`skeleton h-11 !rounded-full ${w}`} />
-        ))}
-      </div>
-    </div>
+    <Reel
+      rail={
+        <div className="flex flex-col gap-2">
+          {[0, 1, 2, 3].map((i) => <div key={i} className={`${bone} size-11 rounded-full`} />)}
+        </div>
+      }
+    >
+      <div role="status" aria-label="Loading photo" className={`${bone} h-12 rounded-full`} />
+    </Reel>
   );
 }
